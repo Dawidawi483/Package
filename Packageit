@@ -1,0 +1,106 @@
+-- Roof Teleporter GUI (Delta Supported, Draggable Button)
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+
+-- Function to teleport player to top of a model
+local function teleportToRoof(model)
+    if not model then return end
+    local root = Character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+
+    -- Get model’s highest part
+    local highestY = -math.huge
+    local highestPart
+    for _, part in ipairs(model:GetDescendants()) do
+        if part:IsA("BasePart") then
+            local topY = part.Position.Y + (part.Size.Y / 2)
+            if topY > highestY then
+                highestY = topY
+                highestPart = part
+            end
+        end
+    end
+
+    if highestPart then
+        root.CFrame = CFrame.new(highestPart.Position + Vector3.new(0, highestPart.Size.Y/2 + 5, 0))
+    end
+end
+
+-- Find nearest base
+local function getClosestBase()
+    local char = LocalPlayer.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+
+    local closest, dist = nil, math.huge
+    for _, model in ipairs(workspace:GetChildren()) do
+        if model:IsA("Model") and model:FindFirstChildWhichIsA("BasePart") then
+            local success, cf = pcall(function() return model:GetModelCFrame() end)
+            if success and cf then
+                local mag = (cf.Position - char.HumanoidRootPart.Position).Magnitude
+                if mag < dist then
+                    closest = model
+                    dist = mag
+                end
+            end
+        end
+    end
+    return closest
+end
+
+-- GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Parent = game.CoreGui
+
+local Button = Instance.new("TextButton")
+Button.Size = UDim2.new(0, 200, 0, 50)
+Button.Position = UDim2.new(0.5, -100, 0.1, 0)
+Button.Text = "TP to Roof"
+Button.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+Button.TextColor3 = Color3.fromRGB(255, 255, 255)
+Button.Font = Enum.Font.SourceSansBold
+Button.TextSize = 20
+Button.Parent = ScreenGui
+
+-- Make draggable
+local dragging, dragInput, dragStart, startPos
+
+local function update(input)
+    local delta = input.Position - dragStart
+    Button.Position = UDim2.new(
+        startPos.X.Scale, startPos.X.Offset + delta.X,
+        startPos.Y.Scale, startPos.Y.Offset + delta.Y
+    )
+end
+
+Button.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = Button.Position
+
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+Button.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+
+game:GetService("UserInputService").InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        update(input)
+    end
+end)
+
+-- Button action
+Button.MouseButton1Click:Connect(function()
+    teleportToRoof(getClosestBase())
+end)
